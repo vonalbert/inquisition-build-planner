@@ -304,7 +304,17 @@ export default function App() {
                   } else setSearchOpen((o) => !o)
                 }}
               >
-                {query ? '×' : '⌕'}
+                {/* SVG, not a text glyph: '⌕' comes from a fallback font and sits off-centre. */}
+                <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+                  {query ? (
+                    <path d="M6 6l12 12M18 6L6 18" />
+                  ) : (
+                    <>
+                      <circle cx="10.5" cy="10.5" r="6.5" />
+                      <path d="M15.5 15.5L21 21" />
+                    </>
+                  )}
+                </svg>
               </button>
             </div>
           </div>

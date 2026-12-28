@@ -96,9 +96,10 @@ input:focus, textarea:focus, button:focus-visible { outline: 2px solid var(--gol
 .count { background: var(--sel); color: #fff; border-radius: 10px; padding: 0 .45rem; font-size: .8rem; }
 .hits { background: var(--gold); color: #1a140b; border-radius: 10px; padding: 0 .45rem; font-size: .8rem; }
 @media (max-width: 760px) { .tab:not(.on) .tab-name { display: none; } }
-.search { display: flex; align-items: center; gap: .3rem; margin-bottom: .35rem; flex: none; }
+.search { display: flex; align-items: center; gap: .3rem; align-self: stretch; flex: none; }
 .search input { width: 180px; padding: .3rem .5rem; }
-.search-btn { width: 2rem; height: 2rem; padding: 0; font-size: 1.15rem; line-height: 1; background: transparent; }
+.search-btn { width: 2rem; height: 2rem; padding: 0; display: grid; place-items: center; background: transparent; }
+.search-btn svg { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
 @media (max-width: 600px) {
   .tabs-row { position: relative; }
   .search.open { position: absolute; right: 0; bottom: 0; background: var(--bg); padding-left: .3rem; z-index: 5; }
