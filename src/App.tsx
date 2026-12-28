@@ -207,21 +207,22 @@ export default function App() {
         </div>
       </header>
 
-      <nav className="classes" aria-label="Class">
-        {CLASSES.map((c) => (
-          <button
-            key={c}
-            className={`class ${c} ${build.cls === c ? 'on' : ''}`}
-            onClick={() => {
-              if (build.cls === c) return
-              if (build.selected.length && !confirm(`Changing class resets the current build (${build.selected.length} points). Continue?`)) return
-              pickClass(c)
-            }}
-          >
-            {CLASS_LABEL[c]}
-          </button>
-        ))}
-        {build.cls && (
+      {/* Before a class is picked the cards below are the only class selector. */}
+      {build.cls && (
+        <nav className="classes" aria-label="Class">
+          {CLASSES.map((c) => (
+            <button
+              key={c}
+              className={`class ${c} ${build.cls === c ? 'on' : ''}`}
+              onClick={() => {
+                if (build.cls === c) return
+                if (build.selected.length && !confirm(`Changing class resets the current build (${build.selected.length} points). Continue?`)) return
+                pickClass(c)
+              }}
+            >
+              {CLASS_LABEL[c]}
+            </button>
+          ))}
           <div className="points">
             <span
               className={totalPoints(build) > HARD_CAP ? 'over exploit' : totalPoints(build) > LEVEL_CAP ? 'over' : ''}
@@ -230,8 +231,8 @@ export default function App() {
               Points spent <b>{totalPoints(build)}</b> / {LEVEL_CAP}
             </span>
           </div>
-        )}
-      </nav>
+        </nav>
+      )}
       {build.cls && <PointsWarning points={totalPoints(build)} />}
 
       {!build.cls ? (
