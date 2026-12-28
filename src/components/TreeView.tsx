@@ -142,6 +142,7 @@ function Node({ node, r, pos, selected, locked, focused, match, onActivate, onHo
     <g
       className={`node ${node.type} ${state} ${focused ? 'focused' : ''} ${match ? 'match' : ''} ${isFocus(node) ? 'focus-ability' : ''}`}
       transform={`translate(${pos[0]},${pos[1]})`}
+      data-node={node.id}
       tabIndex={0}
       role="button"
       aria-pressed={selected}

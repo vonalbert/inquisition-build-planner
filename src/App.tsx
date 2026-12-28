@@ -6,6 +6,9 @@ import {
   HARD_CAP, LEVEL_CAP, summaryText, swapSlots, totalPoints, warnings, normalize, siblingOf, selectWithPath, upgradesOf,
 } from './logic/build'
 import { buildFromLocation, encodeBuild, parseLink, shareUrl } from './logic/share'
+import { Modal } from './components/Modal'
+import { useConfirm } from './components/useConfirm'
+import { QuickSwitcher } from './components/QuickSwitcher'
 import { sentence } from './logic/text'
 import { TreeView } from './components/TreeView'
 import { SkillDetail } from './components/SkillDetail'
@@ -64,11 +67,12 @@ export default function App() {
   const [tab, setTab] = useState<string | null>(null)
   const [hover, setHover] = useState<string | null>(null)
   const [focused, setFocused] = useState<string | null>(null)
-  const [query, setQuery] = useState('')
   const [toast, setToast] = useState<string | null>(null)
   const [showSummary, setShowSummary] = useState(false)
   const [showImport, setShowImport] = useState(false)
 
+  const [copyText, setCopyText] = useState<string | null>(null)
+  const [ask, confirmDialog] = useConfirm()
   const toastTimer = useRef<number | undefined>(undefined)
   const notify = useCallback((msg: string) => {
     setToast(msg)
@@ -84,7 +88,9 @@ export default function App() {
     tab && tabs.includes(tab)
       ? tab
       : (baseTrees.find((c) => pointsIn(build, c) > 0) ?? (build.spec && pointsIn(build, build.spec) ? SPEC_TAB : baseTrees[0]))
-  const [searchOpen, setSearchOpen] = useState(false)
+  const [switcherOpen, setSwitcherOpen] = useState(false)
+  /** Skill just reached from the switcher: highlighted for a moment. */
+  const [flash, setFlash] = useState<string | null>(null)
   const compact = useMedia('(max-width: 700px)')
   // Touch screens have no hover: first tap opens the details, a second tap picks/removes.
   const hoverIfMouse = compact ? () => {} : setHover
@@ -98,7 +104,14 @@ export default function App() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (!(e.ctrlKey || e.metaKey) || (e.target as HTMLElement).matches('input, textarea')) return
+      if ((e.target as HTMLElement).matches('input, textarea, select') || document.querySelector('dialog[open]')) return
+      const mod = e.ctrlKey || e.metaKey
+      if ((mod && e.key.toLowerCase() === 'k') || (!mod && e.key === '/')) {
+        e.preventDefault()
+        setSwitcherOpen(true)
+        return
+      }
+      if (!mod) return
       if (e.key.toLowerCase() === 'z') {
         e.preventDefault()
         dispatch({ type: e.shiftKey ? 'redo' : 'undo' })
@@ -111,14 +124,24 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
-  const toggle = (id: string) => {
+  const toggle = async (id: string) => {
     const names = (ids: string[]) => ids.map((r) => NODE.get(r)!.name).join(', ')
     if (build.selected.includes(id)) {
       const { build: next, removed } = deselect(build, id)
       // Losing the skill itself and its own upgrade is expected; anything further down needs confirming.
       const own = new Set([id, ...upgradesOf(id)])
       const others = removed.filter((r) => !own.has(r))
-      if (others.length && !confirm(`Removing ${NODE.get(id)!.name} also removes the skills that depend on it:\n\n${names(others)}\n\nContinue?`)) return
+      if (
+        others.length &&
+        !(await ask({
+          title: `Remove ${NODE.get(id)!.name}?`,
+          message: 'These skills depend on it and will be removed too:',
+          skills: others,
+          confirmLabel: 'Remove',
+          danger: true,
+        }))
+      )
+        return
       set(next)
     } else {
       const res = selectWithPath(build, id)
@@ -136,22 +159,26 @@ export default function App() {
     setFocused(null)
   }
 
-  const matches = useMemo(() => {
-    const q = query.trim().toLowerCase()
-    if (q.length < 2 || !build.cls) return new Set<string>()
-    return new Set(
-      [...baseTreesOf(build), ...(build.spec ? [build.spec] : [])].flatMap((c) =>
-        TREES[c].nodes.filter((n) => n.name.toLowerCase().includes(q) || n.description.toLowerCase().includes(q)).map((n) => n.id),
-      ),
-    )
-  }, [query, build])
+  const flashSet = useMemo(() => new Set(flash ? [flash] : []), [flash])
+  useEffect(() => {
+    if (!flash) return
+    document.querySelector(`[data-node="${CSS.escape(flash)}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    const t = window.setTimeout(() => setFlash(null), 2500)
+    return () => window.clearTimeout(t)
+  }, [flash])
+
+  /** Opens the tree of a skill and shows its details (switcher, quickbar). */
+  const goTo = (id: string) => {
+    setTab(tabFor(TREE_OF.get(id)!.id))
+    setFocused(id)
+  }
 
   const copy = async (text: string, msg: string) => {
     try {
       await navigator.clipboard.writeText(text)
       notify(msg)
     } catch {
-      window.prompt('Copy this text:', text)
+      setCopyText(text)
     }
   }
 
@@ -164,9 +191,15 @@ export default function App() {
   const detailNode = NODE.get((compact ? focused : (hover ?? focused)) ?? '') ?? null
   const tree = currentTab === SPEC_TAB ? (build.spec ? TREES[build.spec] : null) : currentTab ? TREES[currentTab] : null
 
-  const chooseSpec = (treeId: string | null) => {
+  const chooseSpec = async (treeId: string | null) => {
     if (build.spec && pointsIn(build, build.spec) && treeId !== build.spec) {
-      if (!confirm(`Switching specialization removes the ${pointsIn(build, build.spec)} points spent in ${TREES[build.spec].name}. Continue?`)) return
+      const ok = await ask({
+        title: 'Change specialization?',
+        message: `The ${pointsIn(build, build.spec)} points spent in ${TREES[build.spec].name} will be removed.`,
+        confirmLabel: 'Change',
+        danger: true,
+      })
+      if (!ok) return
     }
     set(setSpec(build, treeId))
   }
@@ -214,9 +247,18 @@ export default function App() {
             <button
               key={c}
               className={`class ${c} ${build.cls === c ? 'on' : ''}`}
-              onClick={() => {
+              onClick={async () => {
                 if (build.cls === c) return
-                if (build.selected.length && !confirm(`Changing class resets the current build (${build.selected.length} points). Continue?`)) return
+                if (
+                  build.selected.length &&
+                  !(await ask({
+                    title: `Switch to ${CLASS_LABEL[c]}?`,
+                    message: `Changing class resets the current build (${build.selected.length} points).`,
+                    confirmLabel: 'Switch class',
+                    danger: true,
+                  }))
+                )
+                  return
                 pickClass(c)
               }}
             >
@@ -254,7 +296,6 @@ export default function App() {
               {tabs.map((key) => {
                 const treeId = key === SPEC_TAB ? build.spec : key
                 const pts = treeId ? pointsIn(build, treeId) : 0
-                const hits = treeId ? [...matches].filter((id) => TREE_OF.get(id)?.id === treeId).length : 0
                 return (
                   <button
                     key={key}
@@ -271,52 +312,21 @@ export default function App() {
                     )}
                     <span className="tab-name">{treeId ? TREES[treeId].name : 'Specialization'}</span>
                     {pts > 0 && <span className="count">{pts}</span>}
-                    {hits > 0 && <span className="hits">{hits}</span>}
                   </button>
                 )
               })}
             </div>
-            <div className={`search ${searchOpen || query ? 'open' : ''}`}>
-              {(searchOpen || query) && (
-                <input
-                  type="text"
-                  autoFocus
-                  placeholder="Search skills…"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  onBlur={() => !query && setSearchOpen(false)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Escape') {
-                      setQuery('')
-                      setSearchOpen(false)
-                    }
-                  }}
-                />
-              )}
-              <button
-                className="search-btn"
-                aria-label={query ? 'Clear search' : 'Search skills'}
-                title={query ? 'Clear search' : 'Search skills'}
-                onClick={() => {
-                  if (query) {
-                    setQuery('')
-                    setSearchOpen(false)
-                  } else setSearchOpen((o) => !o)
-                }}
-              >
-                {/* SVG, not a text glyph: '⌕' comes from a fallback font and sits off-centre. */}
-                <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-                  {query ? (
-                    <path d="M6 6l12 12M18 6L6 18" />
-                  ) : (
-                    <>
-                      <circle cx="10.5" cy="10.5" r="6.5" />
-                      <path d="M15.5 15.5L21 21" />
-                    </>
-                  )}
-                </svg>
-              </button>
-            </div>
+            <button
+              className="search-btn"
+              aria-label="Search skills"
+              title="Search skills (Ctrl+K)"
+              onClick={() => setSwitcherOpen(true)}
+            >
+              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+                <circle cx="10.5" cy="10.5" r="6.5" />
+                <path d="M15.5 15.5L21 21" />
+              </svg>
+            </button>
           </div>
 
           <main className="layout">
@@ -344,7 +354,19 @@ export default function App() {
                     {tree.specialization ? specSelect : <h2>{tree.name}</h2>}
                     <p>{sentence(tree.description)}</p>
                   </div>
-                  <button className="ghost" disabled={!pointsIn(build, tree.id)} onClick={() => set(resetTree(build, tree.id))}>
+                  <button
+                    className="ghost"
+                    disabled={!pointsIn(build, tree.id)}
+                    onClick={async () => {
+                      const ok = await ask({
+                        title: `Reset ${tree.name}?`,
+                        message: `The ${pointsIn(build, tree.id)} points spent in this tree will be removed.`,
+                        confirmLabel: 'Reset tree',
+                        danger: true,
+                      })
+                      if (ok) set(resetTree(build, tree.id))
+                    }}
+                  >
                     Reset tree
                   </button>
                 </div>
@@ -352,7 +374,7 @@ export default function App() {
                   tree={tree}
                   build={build}
                   focused={focused}
-                  matches={matches}
+                  matches={flashSet}
                   compact={compact}
                   onActivate={activate}
                   onHover={hoverIfMouse}
@@ -377,10 +399,7 @@ export default function App() {
               onClear={(i) => set(assignSlot(build, null, i))}
               onAuto={() => set(autoSlots(build))}
               onHover={hoverIfMouse}
-              onFocus={(id) => {
-                setFocused(id)
-                setTab(tabFor(TREE_OF.get(id)!.id))
-              }}
+              onFocus={goTo}
             />
             {warn.length > 0 && (
               <ul className="warnings">
@@ -396,8 +415,18 @@ export default function App() {
               </button>
               <button
                 className="ghost danger"
-                disabled={!build.selected.length && !build.name && !build.spec}
-                onClick={() => set(emptyBuild(build.cls))}
+                onClick={async () => {
+                  const ok = await ask({
+                    title: 'Start over?',
+                    message: 'The current build is cleared (class, skills, quickbar and name) and you pick a class again. Saved builds are kept.',
+                    confirmLabel: 'Reset all',
+                    danger: true,
+                  })
+                  if (!ok) return
+                  set(emptyBuild())
+                  setTab(null)
+                  setFocused(null)
+                }}
               >
                 Reset all
               </button>
@@ -420,6 +449,30 @@ export default function App() {
           }}
         />
       )}
+      {copyText !== null && (
+        <Modal title="Copy this text" onClose={() => setCopyText(null)}>
+          <p className="muted">The clipboard is not available here: select the text and copy it.</p>
+          <textarea readOnly rows={8} value={copyText} data-autofocus onFocus={(e) => e.currentTarget.select()} />
+          <div className="dialog-actions">
+            <button type="button" className="primary" onClick={() => setCopyText(null)}>
+              Done
+            </button>
+          </div>
+        </Modal>
+      )}
+      {switcherOpen && build.cls && (
+        <QuickSwitcher
+          build={build}
+          treeIds={[...baseTrees, ...(build.spec ? [build.spec] : [])]}
+          onClose={() => setSwitcherOpen(false)}
+          onPick={(id) => {
+            setSwitcherOpen(false)
+            goTo(id)
+            setFlash(id)
+          }}
+        />
+      )}
+      {confirmDialog}
       {toast && <div className="toast" role="status">{toast}</div>}
     </div>
   )
@@ -428,16 +481,14 @@ export default function App() {
 function ImportDialog({ onClose, onImport }: { onClose: () => void; onImport: (text: string) => void }) {
   const [text, setText] = useState('')
   return (
-    <div className="modal" onClick={onClose}>
+    <Modal title="Import build" onClose={onClose}>
       <form
-        className="dialog"
-        onClick={(e) => e.stopPropagation()}
+        className="dialog-form"
         onSubmit={(e) => {
           e.preventDefault()
           onImport(text)
         }}
       >
-        <h2>Import build</h2>
         <p className="muted">Paste a build link shared from this planner.</p>
         <textarea autoFocus rows={4} value={text} onChange={(e) => setText(e.target.value)} />
         <div className="dialog-actions">
@@ -445,6 +496,6 @@ function ImportDialog({ onClose, onImport }: { onClose: () => void; onImport: (t
           <button className="primary" disabled={!text.trim()}>Import</button>
         </div>
       </form>
-    </div>
+    </Modal>
   )
 }
