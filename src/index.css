@@ -86,6 +86,36 @@ input:focus, textarea:focus, button:focus-visible { outline: 2px solid var(--gol
 .card.rogue:hover { border-color: var(--rogue); }
 .card.mage:hover { border-color: var(--mage); }
 
+/* ---------- Class pick: picker exit, planner entrance ---------- */
+.card { transition: transform .35s cubic-bezier(.2,.7,.2,1), opacity .3s, border-color .2s, box-shadow .35s; }
+.picker.leaving h2 { animation: fade-out .3s ease forwards; }
+.picker.leaving .card:not(.chosen) { opacity: 0; transform: translateY(18px) scale(.96); }
+.picker.leaving .card.chosen { transform: scale(1.06); box-shadow: 0 0 40px var(--glow, #c9a35a55); }
+.card.warrior { --glow: #c4563f88; } .card.rogue { --glow: #4f9a6a88; } .card.mage { --glow: #7d6fd888; }
+.picker.leaving .card.warrior.chosen { border-color: var(--warrior); }
+.picker.leaving .card.rogue.chosen { border-color: var(--rogue); }
+.picker.leaving .card.mage.chosen { border-color: var(--mage); }
+@keyframes fade-out { to { opacity: 0; transform: translateY(-8px); } }
+@keyframes rise-in { from { opacity: 0; transform: translateY(14px); } }
+@keyframes drop-in { from { opacity: 0; transform: translateY(-10px); } }
+@keyframes node-in { from { opacity: 0; transform: scale(.4); } }
+@keyframes edge-in { from { opacity: 0; } }
+nav.classes { animation: drop-in .35s ease both; }
+.tabs-row { animation: drop-in .35s .08s ease both; }
+.layout > * { animation: rise-in .45s ease both; }
+.layout > :nth-child(1) { animation-delay: .12s; }
+.layout > :nth-child(2) { animation-delay: .22s; }
+.layout > .detail.sheet { animation-delay: 0s; animation-duration: .25s; }
+.bottom { animation: rise-in .45s .3s ease both; }
+/* Nodes pop in tier by tier (--d set per node); also replays when switching tabs. */
+.tree .node .body, .tree .node .halo { transform-box: fill-box; transform-origin: center; animation: node-in .35s calc(.15s + var(--d, 0) * 70ms) cubic-bezier(.3,1.4,.5,1) both; }
+/* The logo <g> is positioned with a transform attribute, which a CSS transform would override: fade only. */
+.tree .node.logo { animation: edge-in .4s .1s ease both; }
+.tree .edge, .tree .tether { animation: edge-in .4s calc(.1s + var(--d, 0) * 70ms) ease both; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+
 .tabs-row { display: flex; gap: .6rem; align-items: end; border-bottom: 1px solid var(--line); }
 .tabs { display: flex; gap: .25rem; flex: 1; overflow-x: auto; scrollbar-width: none; }
 .tab { border-radius: 8px 8px 0 0; border-bottom: 0; background: var(--bg2); display: flex; gap: .4rem; align-items: center; white-space: nowrap; padding: .3rem .7rem; flex: none; }
@@ -132,9 +162,11 @@ input:focus, textarea:focus, button:focus-visible { outline: 2px solid var(--gol
    The vector ring shows only as fallback (no icon), keyboard/tap focus and focus abilities. */
 .node { --ring: #6d604b; }
 .node .ring { fill: none; stroke: none; stroke-width: 3; transition: stroke .2s; }
-.node:not(:has(.icon.loaded)) .ring, .node.focused .ring, .node:focus-visible .ring, .node.focus-ability .ring { stroke: var(--ring); }
+.node:not(:has(.icon)) .ring, .node.focused .ring, .node:focus-visible .ring, .node.focus-ability .ring { stroke: var(--ring); }
 .node .initials { fill: var(--muted); text-anchor: middle; font-weight: 700; letter-spacing: .03em; pointer-events: none; }
-.node:has(.icon.loaded) .initials { display: none; }
+/* Initials, logo circle and fallback ring are for missing icons only: the <image> is removed when it fails
+   to load, so while it is still loading (e.g. right after a tab switch) nothing flashes. */
+.node:has(.icon) .initials { display: none; }
 .node .halo { pointer-events: none; }
 .node .body { transition: transform .15s; }
 .node.upgrade .body { filter: drop-shadow(0 1px 2px #000a); }
@@ -157,7 +189,7 @@ input:focus, textarea:focus, button:focus-visible { outline: 2px solid var(--gol
 .node.focus-ability .ring { stroke-width: 2; stroke-dasharray: 6 4; }
 .node.logo { cursor: default; }
 .node.logo .shape { fill: #1a1610; stroke: var(--gold); stroke-width: 3; }
-.node.logo:has(.icon.loaded) .shape { display: none; }
+.node.logo:has(.icon) .shape { display: none; }
 .node.logo .initials { fill: var(--gold); font-size: 20px; }
 .node.logo .icon { filter: grayscale(.5) brightness(.75); }
 .node.logo.selected .icon { filter: drop-shadow(0 0 8px var(--sel)); }
@@ -228,6 +260,7 @@ input:focus, textarea:focus, button:focus-visible { outline: 2px solid var(--gol
 .slot .frame img { width: 100%; height: 100%; position: relative; transition: filter .15s; }
 .slot.filled:hover .frame img { filter: drop-shadow(0 0 1.5px var(--sel2)) drop-shadow(0 0 6px var(--sel)); }
 .slot .ini { font-size: 1.1rem; font-weight: 700; color: #fff; }
+.slot .frame:has(img:not([style*="none"])) .ini { display: none; }
 .slot .num { font-size: .9rem; color: var(--muted); }
 .slot .name {
   font-size: .72rem; text-align: center; line-height: 1.15; color: var(--sel2); max-width: 100%;

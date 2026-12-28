@@ -89,6 +89,8 @@ export default function App() {
       ? tab
       : (baseTrees.find((c) => pointsIn(build, c) > 0) ?? (build.spec && pointsIn(build, build.spec) ? SPEC_TAB : baseTrees[0]))
   const [switcherOpen, setSwitcherOpen] = useState(false)
+  /** Class card being picked: the picker plays its exit animation before the planner shows up. */
+  const [leaving, setLeaving] = useState<ClassId | null>(null)
   /** Skill just reached from the switcher: highlighted for a moment. */
   const [flash, setFlash] = useState<string | null>(null)
   const compact = useMedia('(max-width: 700px)')
@@ -157,6 +159,15 @@ export default function App() {
     set(emptyBuild(cls))
     setTab(null)
     setFocused(null)
+  }
+  const pickFromCard = (cls: ClassId) => {
+    if (leaving) return
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return pickClass(cls)
+    setLeaving(cls)
+    window.setTimeout(() => {
+      setLeaving(null)
+      pickClass(cls)
+    }, 420)
   }
 
   const flashSet = useMemo(() => new Set(flash ? [flash] : []), [flash])
@@ -278,11 +289,11 @@ export default function App() {
       {build.cls && <PointsWarning points={totalPoints(build)} />}
 
       {!build.cls ? (
-        <section className="picker">
+        <section className={`picker ${leaving ? 'leaving' : ''}`}>
           <h2>Choose a class to start</h2>
           <div className="cards">
             {CLASSES.map((c) => (
-              <button key={c} className={`card ${c}`} onClick={() => pickClass(c)}>
+              <button key={c} className={`card ${c} ${leaving === c ? 'chosen' : ''}`} onClick={() => pickFromCard(c)}>
                 <strong>{CLASS_LABEL[c]}</strong>
                 <span>{ORDER[c].map((treeId) => TREES[treeId].name).join(' · ')}</span>
               </button>

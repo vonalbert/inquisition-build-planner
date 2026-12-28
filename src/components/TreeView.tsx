@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type CSSProperties } from 'react'
 import type { Build, SkillNode, Tree, UpgradeNode } from '../types'
 import { NODE, isFocus, skillIconUrl, treeLogoUrl } from '../data'
 import { lockReason } from '../logic/build'
@@ -24,6 +24,12 @@ interface Props {
   compact?: boolean
   onActivate: (id: string) => void
   onHover: (id: string | null) => void
+}
+
+/** Entrance animation step: top tiers appear first, upgrades right after their ability. */
+const stepOf = (n: SkillNode) => {
+  const tier = n.type === 'upgrade' ? (NODE.get(n.parent) as { tier: number }).tier + 0.6 : n.tier
+  return { '--d': tier } as CSSProperties
 }
 
 /** Draw order: tree nodes, then upgrades, selected upgrades last (on top). */
@@ -85,7 +91,7 @@ export function TreeView({ tree, build, focused, matches, compact = false, onAct
         const [x1, y1] = pos.get(from)!
         const [x2, y2] = pos.get(to)!
         const cls = isOn(from) && sel.has(to) ? 'edge on' : isOn(from) ? 'edge open' : 'edge'
-        return <line key={from + to} className={cls} x1={x1} y1={y1} x2={x2} y2={y2} />
+        return <line key={from + to} className={cls} x1={x1} y1={y1} x2={x2} y2={y2} style={stepOf(NODE.get(to)!)} />
       })}
       {tree.nodes
         .filter((n): n is UpgradeNode => n.type === 'upgrade')
@@ -143,6 +149,7 @@ function Node({ node, r, pos, selected, locked, focused, match, onActivate, onHo
       className={`node ${node.type} ${state} ${focused ? 'focused' : ''} ${match ? 'match' : ''} ${isFocus(node) ? 'focus-ability' : ''}`}
       transform={`translate(${pos[0]},${pos[1]})`}
       data-node={node.id}
+      style={stepOf(node)}
       tabIndex={0}
       role="button"
       aria-pressed={selected}
