@@ -42,3 +42,17 @@ npm run build    # static output in dist/
 It sets `BASE_PATH=/<repo-name>/`, so the app works under `https://<user>.github.io/<repo-name>/`.
 
 One-time setup on GitHub: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+
+### Analytics (optional)
+
+The published site can use [Cloudflare Web Analytics](https://www.cloudflare.com/web-analytics/): no cookies, no personal data,
+and the build stored in the URL hash is never sent. To enable it, add the site in the Cloudflare dashboard (Web Analytics → Add a site),
+copy the token from the snippet and save it on GitHub as a repository **variable** named `CF_ANALYTICS_TOKEN`
+(Settings → Secrets and variables → Actions → Variables). The next deploy includes the beacon; without the variable, or in local
+development, nothing is loaded.
+
+### Google Search Console (optional)
+
+Add a **URL prefix** property for the site URL and pick the **HTML tag** verification method.
+Save only the `content="..."` value as a repository variable named `GOOGLE_SITE_VERIFICATION`;
+the deploy adds the meta tag. Keep the variable afterwards: Google re-checks it from time to time.
